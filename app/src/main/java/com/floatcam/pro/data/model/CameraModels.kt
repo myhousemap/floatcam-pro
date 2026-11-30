@@ -51,3 +51,65 @@ data class MediaItem(
     val width: Int = 0,
     val height: Int = 0
 )
+
+enum class ProPerk(
+    val title: String,
+    val subtitle: String,
+    val badge: String
+) {
+    RESOLUTION_4K(
+        title = "4K Ultra HD",
+        subtitle = "Capture videos at 3840x2160 with cinematic clarity",
+        badge = "4K PRO"
+    ),
+    FPS_60(
+        title = "60 FPS Smooth Recording",
+        subtitle = "Silky smooth 60 frames per second motion capture",
+        badge = "60 FPS"
+    ),
+    PRO_SHAPES(
+        title = "Portrait & Landscape Masks",
+        subtitle = "Unlock 9:16 vertical and 16:9 widescreen camera shapes",
+        badge = "PRO SHAPES"
+    ),
+    PRO_THEMES(
+        title = "Cyber Neon Borders",
+        subtitle = "Unlock glowing Gold, Cyber Neon & Studio Coral borders",
+        badge = "PRO THEME"
+    )
+}
+
+data class ProState(
+    val isProUser: Boolean = false,
+    val perk4kUntil: Long = 0L,
+    val perk60FpsUntil: Long = 0L,
+    val perkProShapesUntil: Long = 0L,
+    val perkProThemesUntil: Long = 0L
+) {
+    fun isPerkUnlocked(perk: ProPerk): Boolean {
+        if (isProUser) return true
+        val now = System.currentTimeMillis()
+        return when (perk) {
+            ProPerk.RESOLUTION_4K -> perk4kUntil > now
+            ProPerk.FPS_60 -> perk60FpsUntil > now
+            ProPerk.PRO_SHAPES -> perkProShapesUntil > now
+            ProPerk.PRO_THEMES -> perkProThemesUntil > now
+        }
+    }
+
+    fun getRemainingHours(perk: ProPerk): Int {
+        if (isProUser) return 999
+        val now = System.currentTimeMillis()
+        val until = when (perk) {
+            ProPerk.RESOLUTION_4K -> perk4kUntil
+            ProPerk.FPS_60 -> perk60FpsUntil
+            ProPerk.PRO_SHAPES -> perkProShapesUntil
+            ProPerk.PRO_THEMES -> perkProThemesUntil
+        }
+        return if (until > now) {
+            ((until - now) / (1000 * 60 * 60)).toInt().coerceAtLeast(1)
+        } else {
+            0
+        }
+    }
+}

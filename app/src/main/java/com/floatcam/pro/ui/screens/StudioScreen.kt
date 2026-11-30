@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatcam.pro.data.model.*
+import com.floatcam.pro.ui.components.AdMobBanner
+import com.floatcam.pro.ui.components.ProPerkUnlockDialog
+import com.floatcam.pro.ui.components.ProUpgradeDialog
 import com.floatcam.pro.ui.theme.*
 import com.floatcam.pro.ui.viewmodels.MainViewModel
 
@@ -32,8 +35,12 @@ import com.floatcam.pro.ui.viewmodels.MainViewModel
 fun StudioScreen(viewModel: MainViewModel) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
+    val proState by viewModel.proState.collectAsState()
     val isRunning by viewModel.isServiceRunning.collectAsState()
     val isRecording by viewModel.isRecordingActive.collectAsState()
+
+    var selectedPerkForUnlock by remember { mutableStateOf<ProPerk?>(null) }
+    var showProDialog by remember { mutableStateOf(false) }
 
     // Pulsing animation for active status
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -75,36 +82,57 @@ fun StudioScreen(viewModel: MainViewModel) {
                 )
             }
 
-            // Status Pill
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = if (isRunning) SuccessGreen.copy(alpha = 0.15f) else ObsidianSurfaceVariant,
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    if (isRunning) SuccessGreen.copy(alpha = 0.5f) else ObsidianBorder
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Pro Membership Crown Button
+                IconButton(
+                    onClick = { showProDialog = true },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (proState.isProUser) ProGold.copy(alpha = 0.2f) else ObsidianSurface)
+                        .border(1.dp, if (proState.isProUser) ProGold else ObsidianBorder, CircleShape)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (isRunning) SuccessGreen else TextMuted)
-                            .let {
-                                if (isRunning) it.then(Modifier.alpha(pulseScale)) else it
-                            }
+                    Icon(
+                        imageVector = Icons.Default.WorkspacePremium,
+                        contentDescription = "FloatCam Pro Membership",
+                        tint = if (proState.isProUser) ProGold else TextSecondary,
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (isRunning) (if (isRecording) "RECORDING" else "OVERLAY ACTIVE") else "STANDBY",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isRunning) SuccessGreen else TextMuted,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Status Pill
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (isRunning) SuccessGreen.copy(alpha = 0.15f) else ObsidianSurfaceVariant,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isRunning) SuccessGreen.copy(alpha = 0.5f) else ObsidianBorder
                     )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (isRunning) SuccessGreen else TextMuted)
+                                .let {
+                                    if (isRunning) it.then(Modifier.alpha(pulseScale)) else it
+                                }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isRunning) (if (isRecording) "RECORDING" else "OVERLAY ACTIVE") else "STANDBY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isRunning) SuccessGreen else TextMuted,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp
+                        )
+                    }
                 }
             }
         }
@@ -176,6 +204,15 @@ fun StudioScreen(viewModel: MainViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ShapePreset.values().forEach { shape ->
+                    val isProShape = (shape == ShapePreset.PORTRAIT_9_16 || shape == ShapePreset.LANDSCAPE_16_9)
+                    val isUnlocked = proState.isPerkUnlocked(ProPerk.PRO_SHAPES)
+                    val badge = when {
+                        !isProShape -> null
+                        proState.isProUser -> null
+                        isUnlocked -> "${proState.getRemainingHours(ProPerk.PRO_SHAPES)}h"
+                        else -> "PRO"
+                    }
+
                     StudioChip(
                         selected = settings.shape == shape,
                         label = when (shape) {
@@ -190,7 +227,14 @@ fun StudioScreen(viewModel: MainViewModel) {
                             ShapePreset.PORTRAIT_9_16 -> Icons.Default.PhoneAndroid
                             ShapePreset.LANDSCAPE_16_9 -> Icons.Default.Tv
                         },
-                        onClick = { viewModel.updateShape(shape) },
+                        onClick = {
+                            if (!isProShape || isUnlocked) {
+                                viewModel.updateShape(shape)
+                            } else {
+                                selectedPerkForUnlock = ProPerk.PRO_SHAPES
+                            }
+                        },
+                        badge = badge,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -251,18 +295,69 @@ fun StudioScreen(viewModel: MainViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 listOf(VideoResolution.HD_720P, VideoResolution.FHD_1080P, VideoResolution.UHD_4K).forEach { res ->
+                    val is4k = (res == VideoResolution.UHD_4K)
+                    val isUnlocked = proState.isPerkUnlocked(ProPerk.RESOLUTION_4K)
+                    val badge = when {
+                        !is4k -> null
+                        proState.isProUser -> null
+                        isUnlocked -> "${proState.getRemainingHours(ProPerk.RESOLUTION_4K)}h"
+                        else -> "PRO"
+                    }
+
                     StudioChip(
                         selected = settings.resolution == res,
                         label = res.label,
                         icon = Icons.Default.HighQuality,
-                        onClick = { viewModel.updateResolution(res) },
+                        onClick = {
+                            if (!is4k || isUnlocked) {
+                                viewModel.updateResolution(res)
+                            } else {
+                                selectedPerkForUnlock = ProPerk.RESOLUTION_4K
+                            }
+                        },
+                        badge = badge,
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // AdMob Adaptive Banner (Hidden for Pro Members)
+        AdMobBanner(isProUser = proState.isProUser)
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    // Rewarded Perk Unlock Dialog
+    selectedPerkForUnlock?.let { perk ->
+        ProPerkUnlockDialog(
+            perk = perk,
+            onDismiss = { selectedPerkForUnlock = null },
+            onUnlockWithAd = {
+                viewModel.unlockPerk(perk, 24)
+                when (perk) {
+                    ProPerk.RESOLUTION_4K -> viewModel.updateResolution(VideoResolution.UHD_4K)
+                    ProPerk.PRO_SHAPES -> viewModel.updateShape(ShapePreset.PORTRAIT_9_16)
+                    else -> {}
+                }
+            },
+            onUpgradeProClick = {
+                showProDialog = true
+            }
+        )
+    }
+
+    // Full Pro Upgrade Dialog
+    if (showProDialog) {
+        ProUpgradeDialog(
+            proState = proState,
+            onDismiss = { showProDialog = false },
+            onToggleProSimulated = { isPro ->
+                viewModel.setProUser(isPro)
+            }
+        )
     }
 }
 
@@ -406,7 +501,8 @@ private fun StudioChip(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    badge: String? = null
 ) {
     val bgColor by animateColorAsState(
         targetValue = if (selected) PrimaryBlue.copy(alpha = 0.2f) else ObsidianSurface,
@@ -448,6 +544,21 @@ private fun StudioChip(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1
             )
+            if (badge != null) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (badge == "PRO") ProGold.copy(alpha = 0.25f) else PrimaryBlue.copy(alpha = 0.25f)
+                ) {
+                    Text(
+                        text = badge,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (badge == "PRO") ProGold else PrimaryBlue,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
+                }
+            }
         }
     }
 }

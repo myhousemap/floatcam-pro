@@ -27,6 +27,11 @@ class SettingsRepository(private val context: Context) {
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_AUTO_HIDE_SEC = intPreferencesKey("auto_hide_sec")
         val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val KEY_IS_PRO_USER = booleanPreferencesKey("is_pro_user")
+        val KEY_PERK_4K_UNTIL = longPreferencesKey("perk_4k_until")
+        val KEY_PERK_60FPS_UNTIL = longPreferencesKey("perk_60fps_until")
+        val KEY_PERK_PRO_SHAPES_UNTIL = longPreferencesKey("perk_pro_shapes_until")
+        val KEY_PERK_PRO_THEMES_UNTIL = longPreferencesKey("perk_pro_themes_until")
     }
 
     val settingsFlow: Flow<CameraSettings> = context.dataStore.data
@@ -131,6 +136,42 @@ class SettingsRepository(private val context: Context) {
     suspend fun updateAutoHideHudTimeout(seconds: Int) {
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.KEY_AUTO_HIDE_SEC] = seconds
+        }
+    }
+
+    val proStateFlow: Flow<ProState> = context.dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { prefs ->
+            ProState(
+                isProUser = prefs[PreferencesKeys.KEY_IS_PRO_USER] ?: false,
+                perk4kUntil = prefs[PreferencesKeys.KEY_PERK_4K_UNTIL] ?: 0L,
+                perk60FpsUntil = prefs[PreferencesKeys.KEY_PERK_60FPS_UNTIL] ?: 0L,
+                perkProShapesUntil = prefs[PreferencesKeys.KEY_PERK_PRO_SHAPES_UNTIL] ?: 0L,
+                perkProThemesUntil = prefs[PreferencesKeys.KEY_PERK_PRO_THEMES_UNTIL] ?: 0L
+            )
+        }
+
+    suspend fun setProUser(isPro: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[PreferencesKeys.KEY_IS_PRO_USER] = isPro
+        }
+    }
+
+    suspend fun unlockPerkForHours(perk: ProPerk, hours: Int = 24) {
+        val until = System.currentTimeMillis() + (hours * 60 * 60 * 1000L)
+        context.dataStore.edit { prefs ->
+            when (perk) {
+                ProPerk.RESOLUTION_4K -> prefs[PreferencesKeys.KEY_PERK_4K_UNTIL] = until
+                ProPerk.FPS_60 -> prefs[PreferencesKeys.KEY_PERK_60FPS_UNTIL] = until
+                ProPerk.PRO_SHAPES -> prefs[PreferencesKeys.KEY_PERK_PRO_SHAPES_UNTIL] = until
+                ProPerk.PRO_THEMES -> prefs[PreferencesKeys.KEY_PERK_PRO_THEMES_UNTIL] = until
+            }
         }
     }
 }

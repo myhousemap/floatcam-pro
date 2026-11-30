@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,12 +21,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.floatcam.pro.data.model.*
+import com.floatcam.pro.ui.components.AdMobBanner
+import com.floatcam.pro.ui.components.ProPerkUnlockDialog
+import com.floatcam.pro.ui.components.ProUpgradeDialog
 import com.floatcam.pro.ui.theme.*
 import com.floatcam.pro.ui.viewmodels.SettingsViewModel
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val settings by viewModel.settings.collectAsState()
+    val proState by viewModel.proState.collectAsState()
+
+    var selectedPerkForUnlock by remember { mutableStateOf<ProPerk?>(null) }
+    var showProDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -46,7 +54,75 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             color = TextSecondary
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // FloatCam Pro Membership Card
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .clickable { showProDialog = true }
+                .border(
+                    1.dp,
+                    if (proState.isProUser) ProGold else ProGold.copy(alpha = 0.4f),
+                    RoundedCornerShape(20.dp)
+                ),
+            color = if (proState.isProUser) ProGold.copy(alpha = 0.12f) else ObsidianSurface
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(ProGold.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WorkspacePremium,
+                            contentDescription = null,
+                            tint = ProGold,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = if (proState.isProUser) "FloatCam Pro Active" else "FloatCam Pro Membership",
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = if (proState.isProUser) "All 4K & Pro Perks Unlocked • 0 Ads" else "Tap to view Pro perks & unlock features",
+                            color = if (proState.isProUser) ProGold else TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (proState.isProUser) ProGold else PrimaryBlue.copy(alpha = 0.2f)
+                ) {
+                    Text(
+                        text = if (proState.isProUser) "ACTIVE" else "UPGRADE",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (proState.isProUser) Color.Black else PrimaryBlue,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         // 1. Camera & Recording Section
         SettingsSectionHeader(title = "CAMERA & CAPTURE")
@@ -71,10 +147,20 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(VideoResolution.HD_720P, VideoResolution.FHD_1080P, VideoResolution.UHD_4K).forEach { res ->
+                        val is4k = (res == VideoResolution.UHD_4K)
+                        val isUnlocked = proState.isPerkUnlocked(ProPerk.RESOLUTION_4K)
+                        val labelText = if (is4k && !isUnlocked) "${res.label} 👑" else res.label
+
                         FilterChip(
                             selected = settings.resolution == res,
-                            onClick = { viewModel.updateResolution(res) },
-                            label = { Text(res.label) },
+                            onClick = {
+                                if (!is4k || isUnlocked) {
+                                    viewModel.updateResolution(res)
+                                } else {
+                                    selectedPerkForUnlock = ProPerk.RESOLUTION_4K
+                                }
+                            },
+                            label = { Text(labelText) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = PrimaryBlue.copy(alpha = 0.2f),
                                 selectedLabelColor = PrimaryBlue
@@ -105,10 +191,20 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(FrameRate.FPS_30, FrameRate.FPS_60).forEach { fps ->
+                        val is60Fps = (fps == FrameRate.FPS_60)
+                        val isUnlocked = proState.isPerkUnlocked(ProPerk.FPS_60)
+                        val labelText = if (is60Fps && !isUnlocked) "${fps.label} 👑" else fps.label
+
                         FilterChip(
                             selected = settings.fps == fps,
-                            onClick = { viewModel.updateFps(fps) },
-                            label = { Text(fps.label) },
+                            onClick = {
+                                if (!is60Fps || isUnlocked) {
+                                    viewModel.updateFps(fps)
+                                } else {
+                                    selectedPerkForUnlock = ProPerk.FPS_60
+                                }
+                            },
+                            label = { Text(labelText) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = PrimaryBlue.copy(alpha = 0.2f),
                                 selectedLabelColor = PrimaryBlue
@@ -307,7 +403,42 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             }
         }
 
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // AdMob Adaptive Banner (Hidden for Pro Members)
+        AdMobBanner(isProUser = proState.isProUser)
+
         Spacer(modifier = Modifier.height(32.dp))
+    }
+
+    // Rewarded Perk Unlock Dialog
+    selectedPerkForUnlock?.let { perk ->
+        ProPerkUnlockDialog(
+            perk = perk,
+            onDismiss = { selectedPerkForUnlock = null },
+            onUnlockWithAd = {
+                viewModel.unlockPerk(perk, 24)
+                when (perk) {
+                    ProPerk.RESOLUTION_4K -> viewModel.updateResolution(VideoResolution.UHD_4K)
+                    ProPerk.FPS_60 -> viewModel.updateFps(FrameRate.FPS_60)
+                    else -> {}
+                }
+            },
+            onUpgradeProClick = {
+                showProDialog = true
+            }
+        )
+    }
+
+    // Pro Upgrade Dialog
+    if (showProDialog) {
+        ProUpgradeDialog(
+            proState = proState,
+            onDismiss = { showProDialog = false },
+            onToggleProSimulated = { isPro ->
+                viewModel.setProUser(isPro)
+            }
+        )
     }
 }
 

@@ -101,4 +101,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             settingsRepository.updateResolution(resolution)
         }
     }
+
+    val proState: StateFlow<ProState> = settingsRepository.proStateFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ProState())
+
+    fun setProUser(isPro: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setProUser(isPro)
+        }
+    }
+
+    fun unlockPerk(perk: ProPerk, hours: Int = 24) {
+        viewModelScope.launch {
+            settingsRepository.unlockPerkForHours(perk, hours)
+        }
+    }
+
+    fun updateFps(fps: FrameRate) {
+        viewModelScope.launch {
+            settingsRepository.updateFps(fps)
+        }
+    }
 }

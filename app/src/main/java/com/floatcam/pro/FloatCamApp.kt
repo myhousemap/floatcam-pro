@@ -6,13 +6,22 @@ import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.google.android.gms.ads.MobileAds
 import com.floatcam.pro.utils.NotificationHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class FloatCamApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
         NotificationHelper.createNotificationChannel(this)
+
+        // Initialize Google Mobile Ads SDK asynchronously in background
+        CoroutineScope(Dispatchers.IO).launch {
+            MobileAds.initialize(this@FloatCamApp) {}
+        }
     }
 
     override fun newImageLoader(): ImageLoader {

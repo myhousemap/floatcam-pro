@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.floatcam.pro.data.model.MediaItem
+import com.floatcam.pro.ui.components.AdMobBanner
 import com.floatcam.pro.ui.theme.*
 import com.floatcam.pro.ui.viewmodels.GalleryViewModel
 import java.util.Locale
@@ -37,6 +38,7 @@ fun GalleryScreen(viewModel: GalleryViewModel) {
     val mediaItems by viewModel.mediaItems.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val selectedItem by viewModel.selectedItem.collectAsState()
+    val proState by viewModel.proState.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.loadMedia()
@@ -137,7 +139,9 @@ fun GalleryScreen(viewModel: GalleryViewModel) {
                 columns = GridCells.Fixed(3),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             ) {
                 items(mediaItems, key = { it.id }) { item ->
                     MediaThumbnailItem(
@@ -146,6 +150,9 @@ fun GalleryScreen(viewModel: GalleryViewModel) {
                     )
                 }
             }
+
+            // AdMob Adaptive Banner (Hidden for Pro Members)
+            AdMobBanner(isProUser = proState.isProUser)
         }
     }
 

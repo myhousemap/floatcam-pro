@@ -73,5 +73,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.guava)
 
+    // Google AdMob
+    implementation(libs.google.play.services.ads)
+
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

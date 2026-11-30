@@ -4,15 +4,23 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.floatcam.pro.data.model.MediaItem
+import com.floatcam.pro.data.model.ProState
 import com.floatcam.pro.data.repository.MediaRepository
+import com.floatcam.pro.data.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class GalleryViewModel(application: Application) : AndroidViewModel(application) {
 
     private val mediaRepository = MediaRepository(application)
+    private val settingsRepository = SettingsRepository(application)
+
+    val proState: StateFlow<ProState> = settingsRepository.proStateFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ProState())
 
     private val _mediaItems = MutableStateFlow<List<MediaItem>>(emptyList())
     val mediaItems: StateFlow<List<MediaItem>> = _mediaItems.asStateFlow()

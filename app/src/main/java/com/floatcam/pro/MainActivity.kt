@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.floatcam.pro.ads.AdManager
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -23,6 +24,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // Preload AdMob Ads smoothly
+        AdManager.preloadRewardedAd(this)
+        AdManager.preloadInterstitialAd(this)
+
         setContent {
             FloatCamProTheme {
                 Surface(
@@ -31,6 +36,17 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val isOnboardingCompleted by mainViewModel.isOnboardingCompleted.collectAsState()
                     val permissionState by mainViewModel.permissionState.collectAsState()
+                    val isRecordingActive by mainViewModel.isRecordingActive.collectAsState()
+                    val proState by mainViewModel.proState.collectAsState()
+                    var wasRecordingActive by remember { mutableStateOf(false) }
+
+                    // Smart frequency-capped interstitial: triggers ONLY after a recording finishes
+                    LaunchedEffect(isRecordingActive) {
+                        if (wasRecordingActive && !isRecordingActive) {
+                            AdManager.onRecordingCompleted(this@MainActivity, proState.isProUser)
+                        }
+                        wasRecordingActive = isRecordingActive
+                    }
 
                     // If onboarding is done AND all required permissions are granted, show MainScreen.
                     // Otherwise show OnboardingScreen so user can grant permissions.
@@ -53,5 +69,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         mainViewModel.checkPermissions()
+        AdManager.preloadRewardedAd(this)
     }
 }
