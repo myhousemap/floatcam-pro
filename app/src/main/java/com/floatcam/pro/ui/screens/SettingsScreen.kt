@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,6 +34,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     val proState by viewModel.proState.collectAsState()
 
     var selectedPerkForUnlock by remember { mutableStateOf<ProPerk?>(null) }
+    var pendingBorderColor by remember { mutableStateOf<Long?>(null) }
     var showProDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -275,7 +277,10 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    val isThemeUnlocked = proState.isPerkUnlocked(ProPerk.PRO_THEMES)
                     colorPalette.forEach { (colorVal, _) ->
+                        val isProColor = (colorVal != 0xFF4F8CFF && colorVal != 0xFFE2E8F0)
+                        val isLocked = isProColor && !isThemeUnlocked
                         val isSelected = settings.borderColor == colorVal
                         Box(
                             modifier = Modifier
@@ -287,7 +292,14 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                     color = if (isSelected) Color.White else Color.Transparent,
                                     shape = CircleShape
                                 )
-                                .clickable { viewModel.updateBorderColor(colorVal) },
+                                .clickable {
+                                    if (!isLocked) {
+                                        viewModel.updateBorderColor(colorVal)
+                                    } else {
+                                        pendingBorderColor = colorVal
+                                        selectedPerkForUnlock = ProPerk.PRO_THEMES
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             if (isSelected) {
@@ -296,6 +308,13 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                                     contentDescription = null,
                                     tint = Color.Black,
                                     modifier = Modifier.size(18.dp)
+                                )
+                            } else if (isLocked) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "Pro Theme",
+                                    tint = Color.Black.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(14.dp)
                                 )
                             }
                         }
@@ -415,12 +434,16 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     selectedPerkForUnlock?.let { perk ->
         ProPerkUnlockDialog(
             perk = perk,
-            onDismiss = { selectedPerkForUnlock = null },
-            onUnlockWithAd = {
-                viewModel.unlockPerk(perk, 24)
+            onDismiss = {
+                selectedPerkForUnlock = null
+                pendingBorderColor = null
+            },
+            onUnlockWithAd = { hours ->
+                viewModel.unlockPerk(perk, hours)
                 when (perk) {
                     ProPerk.RESOLUTION_4K -> viewModel.updateResolution(VideoResolution.UHD_4K)
                     ProPerk.FPS_60 -> viewModel.updateFps(FrameRate.FPS_60)
+                    ProPerk.PRO_THEMES -> pendingBorderColor?.let { viewModel.updateBorderColor(it) }
                     else -> {}
                 }
             },

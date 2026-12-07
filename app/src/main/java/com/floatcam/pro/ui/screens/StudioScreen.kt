@@ -335,8 +335,8 @@ fun StudioScreen(viewModel: MainViewModel) {
         ProPerkUnlockDialog(
             perk = perk,
             onDismiss = { selectedPerkForUnlock = null },
-            onUnlockWithAd = {
-                viewModel.unlockPerk(perk, 24)
+            onUnlockWithAd = { hours ->
+                viewModel.unlockPerk(perk, hours)
                 when (perk) {
                     ProPerk.RESOLUTION_4K -> viewModel.updateResolution(VideoResolution.UHD_4K)
                     ProPerk.PRO_SHAPES -> viewModel.updateShape(ShapePreset.PORTRAIT_9_16)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -28,6 +29,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.floatcam.pro.data.model.MediaItem
 import com.floatcam.pro.ui.components.AdMobBanner
+import com.floatcam.pro.ui.components.NativeAdCard
 import com.floatcam.pro.ui.theme.*
 import com.floatcam.pro.ui.viewmodels.GalleryViewModel
 import java.util.Locale
@@ -135,6 +137,9 @@ fun GalleryScreen(viewModel: GalleryViewModel) {
                 }
             }
         } else {
+            val firstBatch = mediaItems.take(6)
+            val remainingBatch = mediaItems.drop(6)
+
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -143,7 +148,21 @@ fun GalleryScreen(viewModel: GalleryViewModel) {
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                items(mediaItems, key = { it.id }) { item ->
+                items(firstBatch, key = { it.id }) { item ->
+                    MediaThumbnailItem(
+                        item = item,
+                        onClick = { viewModel.selectItem(item) }
+                    )
+                }
+
+                // Inline Obsidian Native Ad Card (Hidden for Pro Members)
+                if (!proState.isProUser) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "native_ad_slot") {
+                        NativeAdCard(isProUser = proState.isProUser)
+                    }
+                }
+
+                items(remainingBatch, key = { it.id }) { item ->
                     MediaThumbnailItem(
                         item = item,
                         onClick = { viewModel.selectItem(item) }

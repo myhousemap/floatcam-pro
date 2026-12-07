@@ -1,11 +1,11 @@
 package com.floatcam.pro.ui.components
 
 import android.app.Activity
+import android.view.LayoutInflater
+import android.view.View
 import android.widget.Toast
-import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,10 +29,16 @@ import androidx.compose.ui.window.DialogProperties
 import com.floatcam.pro.ads.AdManager
 import com.floatcam.pro.data.model.ProPerk
 import com.floatcam.pro.data.model.ProState
+import com.floatcam.pro.databinding.LayoutNativeAdBinding
 import com.floatcam.pro.ui.theme.*
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdOptions
 
 /**
  * Clean Adaptive AdMob Banner with Obsidian Theme container.
@@ -45,7 +51,6 @@ fun AdMobBanner(
 ) {
     if (isProUser) return
 
-    val context = LocalContext.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -83,17 +88,111 @@ fun AdMobBanner(
 
             AndroidView(
                 factory = { ctx ->
+                    val metrics = ctx.resources.displayMetrics
+                    val adWidthDp = ((metrics.widthPixels / metrics.density) - 56f).toInt().coerceAtLeast(300)
+                    val adaptiveSize = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, adWidthDp)
                     AdView(ctx).apply {
-                        setAdSize(AdSize.BANNER)
-                        adUnitId = AdManager.TEST_BANNER_ID
+                        setAdSize(adaptiveSize)
+                        adUnitId = AdManager.BANNER_AD_UNIT_ID
                         loadAd(AdRequest.Builder().build())
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .wrapContentHeight()
             )
         }
+    }
+}
+
+/**
+ * High-converting Obsidian-styled Native Ad Card for Studio Gallery feed.
+ * Renders zero whitespace until loaded and hides permanently for Pro users.
+ */
+@Composable
+fun NativeAdCard(
+    isProUser: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (isProUser) return
+
+    val context = LocalContext.current
+    var nativeAd by remember { mutableStateOf<NativeAd?>(null) }
+
+    DisposableEffect(Unit) {
+        val adLoader = AdLoader.Builder(context, AdManager.NATIVE_AD_UNIT_ID)
+            .forNativeAd { ad ->
+                nativeAd?.destroy()
+                nativeAd = ad
+            }
+            .withAdListener(object : AdListener() {
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    // Fail silently with zero layout gap
+                }
+            })
+            .withNativeAdOptions(NativeAdOptions.Builder().build())
+            .build()
+
+        adLoader.loadAd(AdRequest.Builder().build())
+
+        onDispose {
+            nativeAd?.destroy()
+            nativeAd = null
+        }
+    }
+
+    nativeAd?.let { currentAd ->
+        AndroidView(
+            factory = { ctx ->
+                LayoutNativeAdBinding.inflate(LayoutInflater.from(ctx)).root
+            },
+            update = { adView ->
+                val binding = LayoutNativeAdBinding.bind(adView)
+                adView.headlineView = binding.adHeadline
+                adView.bodyView = binding.adBody
+                adView.callToActionView = binding.adCallToAction
+                adView.iconView = binding.adAppIcon
+                adView.mediaView = binding.adMedia
+                adView.advertiserView = binding.adAdvertiser
+                adView.storeView = binding.adStore
+
+                binding.adHeadline.text = currentAd.headline
+                binding.adBody.text = currentAd.body ?: ""
+                binding.adBody.visibility = if (currentAd.body.isNullOrBlank()) View.GONE else View.VISIBLE
+
+                binding.adAdvertiser.text = currentAd.advertiser ?: "Sponsored"
+                binding.adStore.text = currentAd.store ?: ""
+
+                val iconDrawable = currentAd.icon?.drawable
+                if (iconDrawable != null) {
+                    binding.adAppIcon.setImageDrawable(iconDrawable)
+                    binding.adAppIcon.visibility = View.VISIBLE
+                } else {
+                    binding.adAppIcon.visibility = View.GONE
+                }
+
+                val mediaContent = currentAd.mediaContent
+                if (mediaContent != null && (mediaContent.hasVideoContent() || currentAd.images.isNotEmpty())) {
+                    binding.adMedia.mediaContent = mediaContent
+                    binding.adMedia.visibility = View.VISIBLE
+                } else {
+                    binding.adMedia.visibility = View.GONE
+                }
+
+                val cta = currentAd.callToAction
+                if (cta != null) {
+                    binding.adCallToAction.text = cta
+                    binding.adCallToAction.visibility = View.VISIBLE
+                } else {
+                    binding.adCallToAction.visibility = View.GONE
+                }
+
+                adView.setNativeAd(currentAd)
+            },
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+        )
     }
 }
 
@@ -105,7 +204,7 @@ fun AdMobBanner(
 fun ProPerkUnlockDialog(
     perk: ProPerk,
     onDismiss: () -> Unit,
-    onUnlockWithAd: () -> Unit,
+    onUnlockWithAd: (hoursUnlocked: Int) -> Unit,
     onUpgradeProClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -191,15 +290,19 @@ fun ProPerkUnlockDialog(
                             AdManager.showRewardedAd(
                                 activity = activity,
                                 perk = perk,
-                                onRewardEarned = {
-                                    Toast.makeText(context, "🎉 ${perk.title} unlocked for 24 Hours!", Toast.LENGTH_SHORT).show()
-                                    onUnlockWithAd()
+                                onRewardEarned = { _, hours ->
+                                    Toast.makeText(
+                                        context,
+                                        "🎉 ${perk.title} unlocked for $hours ${if (hours == 1) "Hour" else "Hours"}!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    onUnlockWithAd(hours)
                                     onDismiss()
                                 },
                                 onAdDismissed = {}
                             )
                         } else {
-                            onUnlockWithAd()
+                            onUnlockWithAd(24)
                             onDismiss()
                         }
                     },

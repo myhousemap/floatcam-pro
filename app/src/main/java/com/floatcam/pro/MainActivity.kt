@@ -25,8 +25,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         // Preload AdMob Ads smoothly
-        AdManager.preloadRewardedAd(this)
-        AdManager.preloadInterstitialAd(this)
+        AdManager.preloadAllAds(this)
 
         setContent {
             FloatCamProTheme {
@@ -39,6 +38,11 @@ class MainActivity : ComponentActivity() {
                     val isRecordingActive by mainViewModel.isRecordingActive.collectAsState()
                     val proState by mainViewModel.proState.collectAsState()
                     var wasRecordingActive by remember { mutableStateOf(false) }
+
+                    LaunchedEffect(proState.isProUser, isOnboardingCompleted, permissionState.allRequiredGranted) {
+                        AdManager.isProUserCached = proState.isProUser
+                        AdManager.isOnboardingReadyCached = (isOnboardingCompleted && permissionState.allRequiredGranted)
+                    }
 
                     // Smart frequency-capped interstitial: triggers ONLY after a recording finishes
                     LaunchedEffect(isRecordingActive) {
