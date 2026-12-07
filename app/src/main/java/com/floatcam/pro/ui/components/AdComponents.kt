@@ -30,6 +30,7 @@ import com.floatcam.pro.ads.AdManager
 import com.floatcam.pro.data.model.ProPerk
 import com.floatcam.pro.data.model.ProState
 import com.floatcam.pro.databinding.LayoutNativeAdBinding
+import com.floatcam.pro.security.SecurityGuard
 import com.floatcam.pro.ui.theme.*
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdLoader
@@ -286,6 +287,7 @@ fun ProPerkUnlockDialog(
                 // Primary Button: Watch Sponsor Video (Unlock Free for 24h)
                 Button(
                     onClick = {
+                        if (!SecurityGuard.canTriggerAdAction("rewarded_${perk.name}")) return@Button
                         if (activity != null) {
                             AdManager.showRewardedAd(
                                 activity = activity,

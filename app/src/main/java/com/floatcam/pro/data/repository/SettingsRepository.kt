@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.floatcam.pro.data.model.*
+import com.floatcam.pro.security.SecurityGuard
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -32,6 +33,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_PERK_60FPS_UNTIL = longPreferencesKey("perk_60fps_until")
         val KEY_PERK_PRO_SHAPES_UNTIL = longPreferencesKey("perk_pro_shapes_until")
         val KEY_PERK_PRO_THEMES_UNTIL = longPreferencesKey("perk_pro_themes_until")
+        val KEY_PRO_HMAC = stringPreferencesKey("pro_hmac")
     }
 
     val settingsFlow: Flow<CameraSettings> = context.dataStore.data
@@ -148,18 +150,42 @@ class SettingsRepository(private val context: Context) {
             }
         }
         .map { prefs ->
-            ProState(
-                isProUser = prefs[PreferencesKeys.KEY_IS_PRO_USER] ?: false,
-                perk4kUntil = prefs[PreferencesKeys.KEY_PERK_4K_UNTIL] ?: 0L,
-                perk60FpsUntil = prefs[PreferencesKeys.KEY_PERK_60FPS_UNTIL] ?: 0L,
-                perkProShapesUntil = prefs[PreferencesKeys.KEY_PERK_PRO_SHAPES_UNTIL] ?: 0L,
-                perkProThemesUntil = prefs[PreferencesKeys.KEY_PERK_PRO_THEMES_UNTIL] ?: 0L
-            )
+            val rawIsPro = prefs[PreferencesKeys.KEY_IS_PRO_USER] ?: false
+            val raw4k = prefs[PreferencesKeys.KEY_PERK_4K_UNTIL] ?: 0L
+            val raw60Fps = prefs[PreferencesKeys.KEY_PERK_60FPS_UNTIL] ?: 0L
+            val rawShapes = prefs[PreferencesKeys.KEY_PERK_PRO_SHAPES_UNTIL] ?: 0L
+            val rawThemes = prefs[PreferencesKeys.KEY_PERK_PRO_THEMES_UNTIL] ?: 0L
+            val storedHmac = prefs[PreferencesKeys.KEY_PRO_HMAC] ?: ""
+
+            val hasAnyPrivilege = rawIsPro || raw4k > 0L || raw60Fps > 0L || rawShapes > 0L || rawThemes > 0L
+            val payload = SecurityGuard.buildProPayloadString(rawIsPro, raw4k, raw60Fps, rawShapes, rawThemes)
+            val isSignatureValid = !hasAnyPrivilege || SecurityGuard.verifyProPayload(payload, storedHmac)
+
+            if (isSignatureValid) {
+                ProState(
+                    isProUser = rawIsPro,
+                    perk4kUntil = raw4k,
+                    perk60FpsUntil = raw60Fps,
+                    perkProShapesUntil = rawShapes,
+                    perkProThemesUntil = rawThemes
+                )
+            } else {
+                // Local DataStore was tampered externally: reject unauthorized Pro unlocks
+                ProState()
+            }
         }
 
     suspend fun setProUser(isPro: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[PreferencesKeys.KEY_IS_PRO_USER] = isPro
+            val payload = SecurityGuard.buildProPayloadString(
+                isPro = isPro,
+                perk4kUntil = prefs[PreferencesKeys.KEY_PERK_4K_UNTIL] ?: 0L,
+                perk60FpsUntil = prefs[PreferencesKeys.KEY_PERK_60FPS_UNTIL] ?: 0L,
+                perkShapesUntil = prefs[PreferencesKeys.KEY_PERK_PRO_SHAPES_UNTIL] ?: 0L,
+                perkThemesUntil = prefs[PreferencesKeys.KEY_PERK_PRO_THEMES_UNTIL] ?: 0L
+            )
+            prefs[PreferencesKeys.KEY_PRO_HMAC] = SecurityGuard.signProPayload(payload)
         }
     }
 
@@ -172,6 +198,14 @@ class SettingsRepository(private val context: Context) {
                 ProPerk.PRO_SHAPES -> prefs[PreferencesKeys.KEY_PERK_PRO_SHAPES_UNTIL] = until
                 ProPerk.PRO_THEMES -> prefs[PreferencesKeys.KEY_PERK_PRO_THEMES_UNTIL] = until
             }
+            val payload = SecurityGuard.buildProPayloadString(
+                isPro = prefs[PreferencesKeys.KEY_IS_PRO_USER] ?: false,
+                perk4kUntil = prefs[PreferencesKeys.KEY_PERK_4K_UNTIL] ?: 0L,
+                perk60FpsUntil = prefs[PreferencesKeys.KEY_PERK_60FPS_UNTIL] ?: 0L,
+                perkShapesUntil = prefs[PreferencesKeys.KEY_PERK_PRO_SHAPES_UNTIL] ?: 0L,
+                perkThemesUntil = prefs[PreferencesKeys.KEY_PERK_PRO_THEMES_UNTIL] ?: 0L
+            )
+            prefs[PreferencesKeys.KEY_PRO_HMAC] = SecurityGuard.signProPayload(payload)
         }
     }
 }

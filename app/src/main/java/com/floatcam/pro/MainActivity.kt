@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.floatcam.pro.ads.AdManager
+import com.floatcam.pro.security.SecurityGuard
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -24,7 +25,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Preload AdMob Ads smoothly
+        // Anti-Tapjacking protection & RASP runtime security evaluation
+        window.decorView.filterTouchesWhenObscured = true
+        SecurityGuard.evaluateSecurity(this)
+
+        // Preload AdMob Ads smoothly (blocked automatically on bot farms/tampered APKs)
         AdManager.preloadAllAds(this)
 
         setContent {

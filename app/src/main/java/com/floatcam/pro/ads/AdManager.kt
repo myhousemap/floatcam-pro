@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import com.floatcam.pro.data.model.ProPerk
+import com.floatcam.pro.security.SecurityGuard
 import com.floatcam.pro.service.FloatingCameraService
 import com.google.android.gms.ads.*
 import com.google.android.gms.ads.appopen.AppOpenAd
@@ -70,7 +71,7 @@ object AdManager {
     val isRewardedReady = _isRewardedReady.asStateFlow()
 
     fun preloadAllAds(context: Context) {
-        if (isProUserCached) return
+        if (isProUserCached || !SecurityGuard.isSafeForAds(context)) return
         preloadAppOpenAd(context)
         preloadRewardedAd(context)
         preloadRewardedInterstitialAd(context)
@@ -80,7 +81,7 @@ object AdManager {
     // MARK: - App Open Ad
 
     fun preloadAppOpenAd(context: Context) {
-        if (isProUserCached || isAppOpenLoading || isAppOpenAdAvailable()) return
+        if (isProUserCached || !SecurityGuard.isSafeForAds(context) || isAppOpenLoading || isAppOpenAdAvailable()) return
         isAppOpenLoading = true
 
         val request = AdRequest.Builder().build()
@@ -126,7 +127,7 @@ object AdManager {
         }
 
         // Strict non-irritation & AdMob policy checks
-        if (isProUserCached || !isOnboardingReadyCached || isShowingFullScreenAd) return
+        if (isProUserCached || !isOnboardingReadyCached || isShowingFullScreenAd || !SecurityGuard.isSafeForAds(activity)) return
         if (FloatingCameraService.isServiceRunning.value || FloatingCameraService.isRecordingActive.value) return
 
         val now = System.currentTimeMillis()
@@ -163,7 +164,7 @@ object AdManager {
     // MARK: - Rewarded & Rewarded Interstitial Waterfall
 
     fun preloadRewardedAd(context: Context) {
-        if (rewardedAd != null || isRewardedLoading) return
+        if (rewardedAd != null || isRewardedLoading || !SecurityGuard.isSafeForAds(context)) return
         isRewardedLoading = true
 
         val adRequest = AdRequest.Builder().build()
@@ -190,7 +191,7 @@ object AdManager {
     }
 
     fun preloadRewardedInterstitialAd(context: Context) {
-        if (rewardedInterstitialAd != null || isRewardedInterstitialLoading) return
+        if (rewardedInterstitialAd != null || isRewardedInterstitialLoading || !SecurityGuard.isSafeForAds(context)) return
         isRewardedInterstitialLoading = true
 
         val adRequest = AdRequest.Builder().build()
@@ -226,6 +227,10 @@ object AdManager {
         onRewardEarned: (perk: ProPerk, hoursUnlocked: Int) -> Unit,
         onAdDismissed: () -> Unit = {}
     ) {
+        if (!SecurityGuard.isSafeForAds(activity)) {
+            onAdDismissed()
+            return
+        }
         val primaryAd = rewardedAd
         if (primaryAd != null) {
             isShowingFullScreenAd = true
@@ -296,7 +301,7 @@ object AdManager {
     // MARK: - Post-Recording Interstitial Ad
 
     fun preloadInterstitialAd(context: Context) {
-        if (isProUserCached || interstitialAd != null || isInterstitialLoading) return
+        if (isProUserCached || !SecurityGuard.isSafeForAds(context) || interstitialAd != null || isInterstitialLoading) return
         isInterstitialLoading = true
 
         val adRequest = AdRequest.Builder().build()
@@ -321,7 +326,7 @@ object AdManager {
     }
 
     fun onRecordingCompleted(activity: Activity, isProUser: Boolean) {
-        if (isProUser || isProUserCached || isShowingFullScreenAd || !isAppInForeground) return
+        if (isProUser || isProUserCached || isShowingFullScreenAd || !isAppInForeground || !SecurityGuard.isSafeForAds(activity)) return
         recordingCountSinceLastAd++
 
         val now = System.currentTimeMillis()
