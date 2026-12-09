@@ -1,9 +1,10 @@
 # Privacy Policy — FloatCam Pro
 
-**Effective Date:** December 7, 2026  
-**Contact Email:** support@floatcampro.app *(replace with your own developer support email)*
+**Effective Date:** December 9, 2026  
+**Developer Name:** MHM Designs India  
+**Contact Email:** mhmdesignsindia@gmail.com
 
-FloatCam Pro ("we", "our", or "the App") respects your privacy and is committed to protecting your personal data. This Privacy Policy explains how permissions, media, and third-party services work when you use FloatCam Pro.
+FloatCam Pro, developed and published by **MHM Designs India** ("we", "our", or "the App"), respects your privacy and is committed to protecting your personal data. This Privacy Policy explains how permissions, media, and third-party services work when you use FloatCam Pro.
 
 ## 1. Permissions & On-Device Processing
 All camera previews, photos, and videos captured in FloatCam Pro are processed **100% locally on your device**. We do **not** upload your camera feed, photos, or recorded videos to any external server.
@@ -31,4 +32,5 @@ We may update this Privacy Policy from time to time. Updates will be posted on t
 
 ## 6. Contact Us
 If you have any questions about this Privacy Policy or data safety, contact us at:  
-**Email:** support@floatcampro.app
+**Developer:** MHM Designs India  
+**Email:** mhmdesignsindia@gmail.com

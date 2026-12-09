@@ -15,7 +15,9 @@ Google Play allows **30 characters maximum** in the App Title. Your main keyword
 | **Option #3** | `FloatCam: PiP Facecam Recorder` | 30 chars | Best if targeting gamers & YouTubers searching *"Facecam Recorder"* / *"PiP Camera"*. |
 
 - **Launcher Icon Label (`strings.xml` `app_name`):** `FloatCam Pro` *(clean, never cuts off on phone home screen)*.
-- **Package ID (`applicationId`):** `com.floatcam.pro` *(Note: if Play Console says `com.floatcam.pro` is already taken globally, change `applicationId` in `app/build.gradle.kts` to e.g. `com.myhousemap.floatcampro`)*.
+- **Package ID (`applicationId`):** `com.floatcam.pro`
+- **Developer Name:** `MHM Designs India`
+- **Developer Support Email:** `mhmdesignsindia@gmail.com`
 
 ---
 
