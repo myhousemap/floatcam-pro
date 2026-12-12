@@ -41,20 +41,66 @@ public final class CameraManager: NSObject, ObservableObject {
     private var isWriterPaused: Bool = false
     private var pauseStartTime: CMTime = .zero
     private var totalPausedDuration: CMTime = .zero
+    private var shouldKeepSessionRunning: Bool = false
     
     private override init() {
         super.init()
+        setupSessionObservers()
+    }
+    
+    private func setupSessionObservers() {
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(handleSessionInterrupted(_:)), name: .AVCaptureSessionWasInterrupted, object: session)
+        nc.addObserver(self, selector: #selector(handleSessionInterruptionEnded(_:)), name: .AVCaptureSessionInterruptionEnded, object: session)
+        nc.addObserver(self, selector: #selector(handleSessionRuntimeError(_:)), name: .AVCaptureSessionRuntimeError, object: session)
+        nc.addObserver(self, selector: #selector(handleAppDidBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    
+    @objc private func handleSessionInterrupted(_ notification: Notification) {
+        print("AVCaptureSession interrupted")
+    }
+    
+    @objc private func handleSessionInterruptionEnded(_ notification: Notification) {
+        restartSessionIfNeeded()
+    }
+    
+    @objc private func handleSessionRuntimeError(_ notification: Notification) {
+        restartSessionIfNeeded()
+    }
+    
+    @objc private func handleAppDidBecomeActive() {
+        restartSessionIfNeeded()
+    }
+    
+    private func restartSessionIfNeeded() {
+        guard shouldKeepSessionRunning else { return }
+        sessionQueue.async { [weak self] in
+            guard let self = self else { return }
+            if !self.session.isRunning {
+                PiPManager.shared.configureAudioSession(audioEnabled: self.activeSettings?.audioEnabled)
+                self.session.startRunning()
+                PiPManager.shared.flushDisplayLayer()
+                DispatchQueue.main.async {
+                    self.isRunning = self.session.isRunning
+                }
+            }
+        }
     }
     
     public func startSession(settings: CameraSettings) {
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
         self.activeSettings = settings
+        self.shouldKeepSessionRunning = true
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = settings.keepScreenOn
+        }
         
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
             guard !self.session.isRunning else { return }
             
             self.session.beginConfiguration()
+            self.session.automaticallyConfiguresApplicationAudioSession = false
             
             // Resolution preset
             switch settings.resolution {
@@ -131,8 +177,12 @@ public final class CameraManager: NSObject, ObservableObject {
     }
     
     public func stopSession() {
+        shouldKeepSessionRunning = false
         if isRecording {
             stopRecording()
+        }
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = false
         }
         sessionQueue.async { [weak self] in
             guard let self = self else { return }

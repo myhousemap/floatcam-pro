@@ -252,6 +252,15 @@ public struct SettingsView: View {
                                 .foregroundColor(.textSecondary)
                         }
                         
+                        HStack(alignment: .top, spacing: 8) {
+                            Text("3.")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(.primaryBlue)
+                            Text("Sideload Tip: Free Apple IDs expire every 7 days on iOS. Install via SideStore for automatic Wi-Fi 7-day renewal on iPhone, or use an Apple Developer certificate for 1-year signing.")
+                                .font(.system(size: 12))
+                                .foregroundColor(.textSecondary)
+                        }
+                        
                         Button(action: {
                             if let url = URL(string: UIApplication.openSettingsURLString) {
                                 UIApplication.shared.open(url)
@@ -280,7 +289,7 @@ public struct SettingsView: View {
                         Text("FloatCam Pro for iOS")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundColor(.textPrimary)
-                        Text("Version 1.0.12 • Build 27 (Production)")
+                        Text("Version 1.0.12 • Build 38 (Production)")
                             .font(.system(size: 12))
                             .foregroundColor(.textSecondary)
                         Text("Built with SwiftUI, AVFoundation, AVSampleBufferDisplayLayer, and Photos Scoped Media.")

@@ -54,17 +54,49 @@ public final class PiPManager: NSObject, ObservableObject {
     private var hasEnqueuedFirstFrame: Bool = false
     private var possibleObservation: NSKeyValueObservation?
     private var pendingStartPiP: Bool = false
+    private var activeAudioEnabled: Bool = true
     
     public override init() {
         super.init()
         isPiPSupported = AVPictureInPictureController.isPictureInPictureSupported()
-        configureAudioSession()
+        configureAudioSession(audioEnabled: true)
+        setupAudioSessionObservers()
     }
     
-    public func configureAudioSession(audioEnabled: Bool = false) {
+    private func setupAudioSessionObservers() {
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(handleAudioInterruption(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+        nc.addObserver(self, selector: #selector(handleMediaServicesReset), name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+    }
+    
+    @objc private func handleAudioInterruption(_ notification: Notification) {
+        guard let info = notification.userInfo,
+              let typeValue = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
+        if type == .ended {
+            configureAudioSession(audioEnabled: activeAudioEnabled)
+            flushDisplayLayer()
+        }
+    }
+    
+    @objc private func handleMediaServicesReset() {
+        configureAudioSession(audioEnabled: activeAudioEnabled)
+        flushDisplayLayer()
+    }
+    
+    public func flushDisplayLayer() {
+        DispatchQueue.main.async { [weak self] in
+            self?.sampleBufferLayer?.flush()
+        }
+    }
+    
+    public func configureAudioSession(audioEnabled: Bool? = nil) {
+        if let explicit = audioEnabled {
+            activeAudioEnabled = explicit
+        }
         do {
             let session = AVAudioSession.sharedInstance()
-            if audioEnabled {
+            if activeAudioEnabled {
                 try session.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers])
             } else {
                 try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
@@ -98,13 +130,14 @@ public final class PiPManager: NSObject, ObservableObject {
         
         self.possibleObservation?.invalidate()
         self.possibleObservation = controller.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] ctrl, _ in
+            let isPossible = ctrl.isPictureInPicturePossible
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.isPiPPossible = ctrl.isPictureInPicturePossible
-                if ctrl.isPictureInPicturePossible && self.pendingStartPiP {
+                self.isPiPPossible = isPossible
+                if isPossible && self.pendingStartPiP {
                     self.pendingStartPiP = false
                     self.isLaunchingPiP = false
-                    ctrl.startPictureInPicture()
+                    self.pipController?.startPictureInPicture()
                     HapticManager.shared.lightTap()
                 }
             }
@@ -116,7 +149,7 @@ public final class PiPManager: NSObject, ObservableObject {
     
     public func enqueue(sampleBuffer: CMSampleBuffer) {
         guard let layer = sampleBufferLayer else { return }
-        if layer.status == .failed {
+        if layer.status == .failed || layer.requiresFlushToResumeDecoding {
             layer.flush()
         }
         if layer.isReadyForMoreMediaData {
