@@ -27,13 +27,10 @@
     <!-- Haptics -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Storage Permissions for Media Queries -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- Legacy Storage Permissions for Android 8/9 only (Android 10+ uses Scoped MediaStore with zero broad media permissions) -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
+        android:maxSdkVersion="28" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28"

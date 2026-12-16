@@ -12,7 +12,7 @@ All camera previews, photos, and videos captured in FloatCam Pro are processed *
 - **Camera (`CAMERA`)**: Used solely to display the live floating camera window and capture photos or videos at your request.
 - **Microphone (`RECORD_AUDIO`)**: Used only when audio capture is enabled during video recording.
 - **Display Over Other Apps (`SYSTEM_ALERT_WINDOW`)**: Required to keep the floating camera bubble visible while you use other apps, games, or tutorials.
-- **Photos & Media Storage (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`)**: Used to save your captured photos/videos directly to your device gallery (`Movies/FloatCamPro` & `Pictures/FloatCamPro`) and show them in the in-app Studio Gallery.
+- **Photos & Media Storage (Scoped `MediaStore`)**: Used to save your captured photos/videos directly to your device gallery (`Movies/FloatCamPro` & `Pictures/FloatCamPro`) and show your FloatCam Pro captures in the in-app Studio Gallery without accessing unrelated personal media.
 - **Notifications (`POST_NOTIFICATIONS`)**: Used to show the persistent Android Foreground Service control notification while the floating camera is active.
 
 ## 2. Advertising (Google AdMob)
